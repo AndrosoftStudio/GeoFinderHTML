@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoFinder - Explorador Geográfico Ultimate</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet.js CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+     crossorigin=""/>
+
+    <!-- CSS Adicional -->
+    <style>
+        :root {
+            --bg-primary: #111827;
+            --bg-secondary: #1f2937;
+            --bg-tertiary: #374151;
+            --text-primary: #ffffff;
+            --text-secondary: #d1d5db;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+        }
+
+        [data-theme="light"] {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f3f4f6;
+            --bg-tertiary: #e5e7eb;
+            --text-primary: #111827;
+            --text-secondary: #4b5563;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .bg-primary { background-color: var(--bg-primary); }
+        .bg-secondary { background-color: var(--bg-secondary); }
+        .bg-tertiary { background-color: var(--bg-tertiary); }
+        .text-primary { color: var(--text-primary); }
+        .text-secondary { color: var(--text-secondary); }
+        .accent { background-color: var(--accent); }
+        .accent-hover:hover { background-color: var(--accent-hover); }
+
+        /* Loader Animation */
+        .loader {
+            border: 5px solid var(--bg-tertiary);
+            border-top: 5px solid var(--accent);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        .info-loader {
+            border: 3px solid var(--bg-tertiary);
+            border-top: 3px solid var(--accent);
+            width: 24px;
+            height: 24px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Layout principal */
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .main-content {
+            flex-grow: 1;
+            display: grid;
+            grid-template-columns: 1fr;
+            overflow: hidden;
+        }
+        @media (min-width: 768px) {
+            .main-content {
+                grid-template-columns: 40% 60%;
+            }
+        }
+        #left-panel {
+            overflow-y: auto;
+            padding: 1.5rem;
+        }
+        #map {
+            height: 100%;
+            width: 100%;
+            border-radius: 0;
+        }
+
+        /* Menu Hambúrguer */
+        .hamburger-menu {
+            position: fixed;
+            top: 0;
+            right: -320px;
+            width: 320px;
+            height: 100vh;
+            background-color: var(--bg-secondary);
+            box-shadow: -2px 0 10px rgba(0,0,0,0.3);
+            transition: right 0.3s ease-in-out;
+            z-index: 2000;
+            overflow-y: auto;
+        }
+        .hamburger-menu.active {
+            right: 0;
+        }
+        .menu-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 1999;
+        }
+        .menu-overlay.active {
+            display: block;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 2100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background-color: var(--bg-secondary);
+            padding: 2rem;
+            border-radius: 10px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        /* Badge para tipo de local */
+        .location-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .badge-country { background-color: #2b6cb0; color: white; }
+        .badge-state { background-color: #48bb78; color: white; }
+        .badge-city { background-color: #ed8936; color: white; }
+        .badge-capital { background-color: #9333ea; color: white; }
+        .badge-ocean { background-color: #0891b2; color: white; }
+        .badge-district { background-color: #ec4899; color: white; }
+        .badge-village { background-color: #a78bfa; color: white; }
+        .badge-colony { background-color: #f59e0b; color: white; }
+        .badge-other { background-color: #718096; color: white; }
+
+        /* História Item */
+        .history-item, .favorite-item {
+            padding: 1rem;
+            margin: 0.5rem 0;
+            background-color: var(--bg-tertiary);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .history-item:hover, .favorite-item:hover {
+            transform: translateX(5px);
+        }
+
+        /* Toggle Switch */
+        .toggle-switch {
+            position: relative;
+            width: 60px;
+            height: 30px;
+            background-color: var(--bg-tertiary);
+            border-radius: 15px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .toggle-switch.active {
+            background-color: var(--accent);
+        }
+        .toggle-switch-handle {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 24px;
+            height: 24px;
+            background-color: white;
+            border-radius: 50%;
+            transition: left 0.3s;
+        }
+        .toggle-switch.active .toggle-switch-handle {
+            left: 33px;
+        }
+
+        /* Wiki Content */
+        .wiki-content {
+            background-color: var(--bg-tertiary);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+        }
+        .wiki-content img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 4px;
+            margin: 0.5rem 0;
+        }
+
+        /* Views Panel */
+        .views-panel {
+            position: absolute;
+            top: 70px;
+            right: 10px;
+            background-color: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 0.5rem;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        .view-btn {
+            display: block;
+            width: 40px;
+            height: 40px;
+            margin: 0.25rem 0;
+            padding: 0.5rem;
+            background-color: var(--bg-tertiary);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .view-btn:hover {
+            background-color: var(--accent);
+        }
+        .view-btn.active {
+            background-color: var(--accent);
+        }
+
+        /* Layer Controls */
+        .layer-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 10px;
+            background-color: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 1rem;
+            z-index: 1000;
+            max-width: 200px;
+        }
+        .layer-toggle {
+            display: flex;
+            align-items: center;
+            margin: 0.5rem 0;
+        }
+        .layer-toggle input {
+            margin-right: 0.5rem;
+        }
+    </style>
+</head>
+<body data-theme="dark">
+
+    <!-- Menu Overlay -->
+    <div id="menu-overlay" class="menu-overlay" onclick="toggleMenu()"></div>
+
+    <!-- Menu Hambúrguer -->
+    <div id="hamburger-menu" class="hamburger-menu">
+        <div class="p-6">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-2xl font-bold text-primary">Menu</h2>
+                <button onclick="toggleMenu()" class="text-primary hover:opacity-70">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Menu Items -->
+            <nav class="space-y-4">
+                <a href="#" onclick="showDashboard()" class="flex items-center p-3 bg-tertiary rounded-lg hover:opacity-80 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                    </svg>
+                    Dashboard
+                </a>
+                
+                <a href="#" onclick="showFavorites()" class="flex items-center p-3 bg-tertiary rounded-lg hover:opacity-80 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                    </svg>
+                    Favoritos
+                </a>
+                
+                <a href="#" onclick="showHistory()" class="flex items-center p-3 bg-tertiary rounded-lg hover:opacity-80 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Histórico
+                </a>
+                
+                <a href="#" onclick="showViews()" class="flex items-center p-3 bg-tertiary rounded-lg hover:opacity-80 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                    Views
+                </a>
+                
+                <a href="#" onclick="showSettings()" class="flex items-center p-3 bg-tertiary rounded-lg hover:opacity-80 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    Configurações
+                </a>
+
+                <a href="#" onclick="showAbout()" class="flex items-center p-3 bg-tertiary rounded-lg hover:opacity-80 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Sobre
+                </a>
+            </nav>
+
+            <!-- Quick Stats -->
+            <div class="mt-8 p-4 bg-tertiary rounded-lg">
+                <h3 class="font-semibold mb-2 text-secondary">Estatísticas</h3>
+                <p class="text-sm text-secondary">Pesquisas hoje: <span id="stats-today">0</span></p>
+                <p class="text-sm text-secondary">Total de pesquisas: <span id="stats-total">0</span></p>
+                <p class="text-sm text-secondary">Locais favoritos: <span id="stats-favorites">0</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Configuração da API -->
+    <div id="api-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-2xl font-bold mb-4" style="color: var(--accent);">Configuração da API Gemini</h2>
+            <p class="text-secondary mb-4">Para obter informações detalhadas dos locais, você pode inserir sua chave da API do Google Gemini. Sem ela, o app funcionará com informações da Wikipedia.</p>
+            <input 
+                type="password" 
+                id="api-key-input"
+                placeholder="Sua chave da API (opcional)"
+                class="w-full px-4 py-3 bg-tertiary border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-primary placeholder-gray-400 mb-4"
+            >
+            <div class="flex gap-3">
+                <button onclick="saveApiKey()" class="accent accent-hover text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                    Salvar
+                </button>
+                <button onclick="skipApiKey()" class="bg-tertiary hover:opacity-80 text-primary font-bold py-2 px-4 rounded-lg transition duration-300">
+                    Usar Wikipedia
+                </button>
+            </div>
+            <p class="text-xs text-secondary mt-4">
+                <a href="https://makersuite.google.com/app/apikey" target="_blank" class="hover:underline" style="color: var(--accent);">
+                    Obter uma chave da API grátis →
+                </a>
+            </p>
+        </div>
+    </div>
+
+    <!-- Modal de Favoritos -->
+    <div id="favorites-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-2xl font-bold mb-4" style="color: var(--accent);">Locais Favoritos</h2>
+            <div id="favorites-list" class="space-y-2 max-h-96 overflow-y-auto">
+                <!-- Favoritos serão carregados aqui -->
+            </div>
+            <button onclick="closeFavoritesModal()" class="mt-4 bg-tertiary hover:opacity-80 text-primary font-bold py-2 px-4 rounded-lg transition duration-300">
+                Fechar
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal de Histórico -->
+    <div id="history-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-2xl font-bold mb-4" style="color: var(--accent);">Histórico de Pesquisas</h2>
+            <div id="history-list" class="space-y-2 max-h-96 overflow-y-auto">
+                <!-- História será carregada aqui -->
+            </div>
+            <button onclick="clearHistory()" class="mt-4 bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                Limpar Histórico
+            </button>
+            <button onclick="closeHistoryModal()" class="mt-4 ml-2 bg-tertiary hover:opacity-80 text-primary font-bold py-2 px-4 rounded-lg transition duration-300">
+                Fechar
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal de Views -->
+    <div id="views-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-2xl font-bold mb-4" style="color: var(--accent);">Configurar Views</h2>
+            
+            <div class="mb-6">
+                <h3 class="font-semibold mb-3">Tipo de Mapa</h3>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="setMapType('streets')" class="p-3 bg-tertiary rounded-lg hover:opacity-80 transition">Ruas</button>
+                    <button onclick="setMapType('satellite')" class="p-3 bg-tertiary rounded-lg hover:opacity-80 transition">Satélite</button>
+                    <button onclick="setMapType('terrain')" class="p-3 bg-tertiary rounded-lg hover:opacity-80 transition">Relevo</button>
+                    <button onclick="setMapType('dark')" class="p-3 bg-tertiary rounded-lg hover:opacity-80 transition">Escuro</button>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <h3 class="font-semibold mb-3">Camadas em Tempo Real</h3>
+                <div class="space-y-2">
+                    <label class="flex items-center">
+                        <input type="checkbox" id="layer-weather" class="mr-2" onchange="toggleLayer('weather')">
+                        <span>Clima (temperatura, nuvens)</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="layer-flights" class="mr-2" onchange="toggleLayer('flights')">
+                        <span>Aviões em voo</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="layer-ships" class="mr-2" onchange="toggleLayer('ships')">
+                        <span>Navios e embarcações</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="layer-satellites" class="mr-2" onchange="toggleLayer('satellites')">
+                        <span>Satélites em órbita</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="layer-traffic" class="mr-2" onchange="toggleLayer('traffic')">
+                        <span>Tráfego de veículos</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="layer-earthquakes" class="mr-2" onchange="toggleLayer('earthquakes')">
+                        <span>Terremotos recentes</span>
+                    </label>
+                </div>
+            </div>
+
+            <button onclick="closeViewsModal()" class="w-full accent accent-hover text-white font-bold py-3 rounded-lg transition">
+                Aplicar e Fechar
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal de Configurações -->
+    <div id="settings-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-2xl font-bold mb-6" style="color: var(--accent);">Configurações</h2>
+            
+            <!-- Tema -->
+            <div class="mb-6">
+                <h3 class="font-semibold mb-3">Aparência</h3>
+                <div class="flex items-center justify-between p-3 bg-tertiary rounded-lg">
+                    <span>Tema Escuro</span>
+                    <div id="theme-toggle" class="toggle-switch active" onclick="toggleTheme()">
+                        <div class="toggle-switch-handle"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cache e Dados -->
+            <div class="mb-6">
+                <h3 class="font-semibold mb-3">Dados e Privacidade</h3>
+                <button onclick="clearAllData()" class="w-full p-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition">
+                    Limpar Todos os Dados
+                </button>
+                <button onclick="clearCache()" class="w-full mt-2 p-3 bg-tertiary hover:opacity-80 rounded-lg transition">
+                    Limpar Cache
+                </button>
+            </div>
+
+            <!-- Mapa -->
+            <div class="mb-6">
+                <h3 class="font-semibold mb-3">Configurações do Mapa</h3>
+                <div class="space-y-2">
+                    <label class="flex items-center">
+                        <input type="checkbox" id="map-animations" checked class="mr-2">
+                        <span>Animações do mapa</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="auto-location" class="mr-2">
+                        <span>Localização automática ao iniciar</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- API -->
+            <div class="mb-6">
+                <h3 class="font-semibold mb-3">API e Fontes</h3>
+                <button onclick="openGeminiConfig()" class="w-full p-3 bg-tertiary hover:opacity-80 rounded-lg transition">
+                    Configurar API Gemini
+                </button>
+                <div class="mt-2 p-3 bg-tertiary rounded-lg">
+                    <label class="flex items-center">
+                        <input type="checkbox" id="use-wikipedia" checked class="mr-2">
+                        <span>Usar Wikipedia como fonte</span>
+                    </label>
+                </div>
+            </div>
+
+            <button onclick="closeSettingsModal()" class="w-full accent accent-hover text-white font-bold py-3 rounded-lg transition">
+                Salvar e Fechar
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Sobre -->
+    <div id="about-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-3xl font-bold mb-4" style="color: var(--accent);">GeoFinder Ultimate</h2>
+            <p class="text-lg mb-4">Versão 3.0</p>
+            
+            <div class="space-y-4 text-secondary">
+                <p>O GeoFinder é um explorador geográfico avançado que combina múltiplas tecnologias para proporcionar uma experiência completa de descoberta do mundo.</p>
+                
+                <div>
+                    <h3 class="font-semibold text-primary mb-2">Recursos Principais:</h3>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Busca inteligente de locais com OpenStreetMap</li>
+                        <li>Integração com Wikipedia para informações detalhadas</li>
+                        <li>Suporte a Gemini AI para dados avançados</li>
+                        <li>Visualização de oceanos e corpos d'água</li>
+                        <li>Sistema de favoritos e histórico</li>
+                        <li>Múltiplas camadas de visualização em tempo real</li>
+                        <li>Mapas com wrap infinito</li>
+                        <li>Temas claro e escuro</li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h3 class="font-semibold text-primary mb-2">Tecnologias Utilizadas:</h3>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Leaflet.js para mapas interativos</li>
+                        <li>Tailwind CSS para design responsivo</li>
+                        <li>OpenStreetMap/Nominatim para geocoding</li>
+                        <li>Wikipedia API para informações</li>
+                        <li>RestCountries API para bandeiras</li>
+                        <li>Google Gemini AI (opcional)</li>
+                    </ul>
+                </div>
+                
+                <div class="mt-6 pt-4 border-t border-gray-600">
+                    <p class="text-center">Desenvolvido com ❤️ para exploração geográfica</p>
+                    <p class="text-center text-sm mt-2">© 2024 GeoFinder - Código Aberto</p>
+                </div>
+            </div>
+            
+            <button onclick="closeAboutModal()" class="mt-6 w-full accent accent-hover text-white font-bold py-3 rounded-lg transition">
+                Fechar
+            </button>
+        </div>
+    </div>
+
+    <header class="text-center py-4 px-6 bg-secondary shadow-md w-full">
+        <div class="flex items-center justify-between max-w-7xl mx-auto">
+            <h1 class="text-3xl font-bold" style="color: var(--accent);">GeoFinder</h1>
+            <div class="flex gap-2">
+                <button onclick="getCurrentLocation()" class="bg-tertiary hover:opacity-80 text-primary p-2 rounded-lg transition duration-300" title="Minha localização">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+                <button onclick="toggleFavorite()" id="favorite-btn" class="bg-tertiary hover:opacity-80 text-primary p-2 rounded-lg transition duration-300" title="Favoritar">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                    </svg>
+                </button>
+                <button onclick="toggleMenu()" class="bg-tertiary hover:opacity-80 text-primary p-2 rounded-lg transition duration-300" title="Menu">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-content">
+        <!-- PAINEL ESQUERDO: BUSCA E INFORMAÇÕES -->
+        <div id="left-panel" class="bg-secondary">
+            <!-- Seção de Busca -->
+            <div class="mb-6">
+                <form id="search-form" class="flex flex-col sm:flex-row gap-3">
+                    <input 
+                        type="text" 
+                        id="search-input"
+                        placeholder="Ex: Paris, Bahia, Salvador, Oceano Atlântico..."
+                        class="w-full px-4 py-3 bg-tertiary border border-gray-600 rounded-lg focus:outline-none focus:ring-2 text-primary placeholder-gray-400 transition duration-300"
+                        style="border-color: var(--accent);"
+                    >
+                    <button 
+                        type="submit"
+                        class="accent accent-hover text-white font-bold py-3 px-6 rounded-lg transition duration-300 shadow-md flex items-center justify-center"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="currentColor">
+                            <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
+                        </svg>
+                        <span>Pesquisar</span>
+                    </button>
+                </form>
+                <!-- Sugestões rápidas -->
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <button onclick="quickSearch('Salvador')" class="text-xs bg-tertiary hover:opacity-80 px-3 py-1 rounded-full transition">Salvador</button>
+                    <button onclick="quickSearch('Bahia')" class="text-xs bg-tertiary hover:opacity-80 px-3 py-1 rounded-full transition">Bahia</button>
+                    <button onclick="quickSearch('Brasil')" class="text-xs bg-tertiary hover:opacity-80 px-3 py-1 rounded-full transition">Brasil</button>
+                    <button onclick="quickSearch('Paris')" class="text-xs bg-tertiary hover:opacity-80 px-3 py-1 rounded-full transition">Paris</button>
+                    <button onclick="quickSearch('Tokyo')" class="text-xs bg-tertiary hover:opacity-80 px-3 py-1 rounded-full transition">Tokyo</button>
+                    <button onclick="quickSearch('New York')" class="text-xs bg-tertiary hover:opacity-80 px-3 py-1 rounded-full transition">New York</button>
+                </div>
+            </div>
+
+             <!-- Loader Principal -->
+             <div id="loader" class="hidden flex justify-center items-center my-8">
+                <div class="loader"></div>
+                <p class="ml-4 text-secondary">Buscando locais...</p>
+            </div>
+            
+            <!-- Lista de Resultados da Busca -->
+            <div id="results-container" class="space-y-2">
+                <h2 id="results-title" class="text-xl font-semibold hidden" style="color: var(--accent);">Resultados Encontrados:</h2>
+                <ul id="results-list"></ul>
+            </div>
+
+            <!-- Painel de Informações do Local Selecionado -->
+            <div id="info-panel" class="hidden mt-6 bg-primary p-6 rounded-lg">
+                <div class="flex items-center gap-4 mb-4">
+                    <img id="info-flag" src="" alt="Bandeira" class="rounded-md object-cover h-16 w-auto shadow-lg hidden">
+                    <div class="flex-1">
+                        <h2 id="info-title" class="text-2xl font-bold text-primary"></h2>
+                        <span id="info-badge" class="location-badge mt-1"></span>
+                    </div>
+                </div>
+                
+                <div class="space-y-4">
+                    <div>
+                        <h3 class="font-semibold" style="color: var(--accent);">Coordenadas:</h3>
+                        <p id="info-coords" class="text-secondary font-mono text-sm"></p>
+                    </div>
+                    
+                    <div id="leader-section" class="hidden">
+                        <h3 class="font-semibold" style="color: var(--accent);">Chefe de Governo:</h3>
+                        <div id="info-leader-loader" class="flex items-center gap-2 mt-2 hidden"><div class="loader info-loader"></div><span>Carregando...</span></div>
+                        <p id="info-leader" class="text-secondary"></p>
+                    </div>
+                    
+                    <div>
+                        <h3 class="font-semibold" style="color: var(--accent);">Informações Básicas:</h3>
+                        <div id="info-basic-loader" class="flex items-center gap-2 mt-2 hidden"><div class="loader info-loader"></div><span>Carregando...</span></div>
+                        <p id="info-basic" class="text-secondary"></p>
+                    </div>
+                    
+                    <div id="history-section">
+                        <h3 class="font-semibold" style="color: var(--accent);">Resumo:</h3>
+                        <div id="info-history-loader" class="flex items-center gap-2 mt-2 hidden"><div class="loader info-loader"></div><span>Carregando...</span></div>
+                        <p id="info-history" class="text-secondary"></p>
+                    </div>
+
+                    <!-- Wikipedia Content -->
+                    <div id="wiki-section" class="hidden">
+                        <h3 class="font-semibold mb-2" style="color: var(--accent);">Informações da Wikipedia:</h3>
+                        <div id="wiki-content" class="wiki-content"></div>
+                    </div>
+
+                    <!-- Botões de ação -->
+                    <div class="flex gap-3 mt-4">
+                        <button onclick="shareLocation()" class="bg-tertiary hover:opacity-80 px-4 py-2 rounded-lg transition text-sm">
+                            Compartilhar
+                        </button>
+                        <button onclick="downloadInfo()" class="bg-tertiary hover:opacity-80 px-4 py-2 rounded-lg transition text-sm">
+                            Baixar Info
+                        </button>
+                        <button onclick="openWikipedia()" id="wiki-btn" class="bg-tertiary hover:opacity-80 px-4 py-2 rounded-lg transition text-sm hidden">
+                            Ver na Wikipedia
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- PAINEL DIREITO: MAPA -->
+        <div id="map-container" class="bg-tertiary relative">
+            <div id="map"></div>
+            
+            <!-- Views Panel (hidden by default) -->
+            <div id="views-panel" class="views-panel hidden">
+                <button onclick="setMapType('streets')" class="view-btn" title="Ruas">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                    </svg>
+                </button>
+                <button onclick="setMapType('satellite')" class="view-btn" title="Satélite">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </button>
+                <button onclick="toggleLayerPanel()" class="view-btn" title="Camadas">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Layer Controls (hidden by default) -->
+            <div id="layer-controls" class="layer-controls hidden">
+                <h4 class="font-semibold mb-2">Camadas</h4>
+                <div class="layer-toggle">
+                    <input type="checkbox" id="toggle-weather">
+                    <label for="toggle-weather">Clima</label>
+                </div>
+                <div class="layer-toggle">
+                    <input type="checkbox" id="toggle-traffic">
+                    <label for="toggle-traffic">Tráfego</label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet.js -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+     crossorigin=""></script>
+
+    <!-- Script principal da aplicação -->
+    <script>
+        // --- CONFIGURAÇÃO E VARIÁVEIS GLOBAIS ---
+        let apiKey = localStorage.getItem('gemini_api_key') || '';
+        let map;
+        let currentGeoJsonLayer = null;
+        let currentLocation = null;
+        let markers = [];
+        let searchHistory = JSON.parse(localStorage.getItem('search_history') || '[]');
+        let favorites = JSON.parse(localStorage.getItem('favorites') || '[]');
+        let currentWikiUrl = '';
+        let stats = JSON.parse(localStorage.getItem('stats') || '{"today": 0, "total": 0, "date": ""}');
+        let currentMapType = 'dark';
+        let activeLayers = [];
+
+        // Bandeiras dos estados brasileiros
+        const brazilianStateFlags = {
+            'Acre': 'https://upload.wikimedia.org/wikipedia/commons/4/4c/Bandeira_do_Acre.svg',
+            'Alagoas': 'https://upload.wikimedia.org/wikipedia/commons/8/88/Bandeira_de_Alagoas.svg',
+            'Amapá': 'https://upload.wikimedia.org/wikipedia/commons/0/0c/Bandeira_do_Amap%C3%A1.svg',
+            'Amazonas': 'https://upload.wikimedia.org/wikipedia/commons/6/6b/Bandeira_do_Amazonas.svg',
+            'Bahia': 'https://upload.wikimedia.org/wikipedia/commons/2/28/Bandeira_da_Bahia.svg',
+            'Ceará': 'https://upload.wikimedia.org/wikipedia/commons/2/2e/Bandeira_do_Cear%C3%A1.svg',
+            'Distrito Federal': 'https://upload.wikimedia.org/wikipedia/commons/3/3c/Bandeira_do_Distrito_Federal_%28Brasil%29.svg',
+            'Espírito Santo': 'https://upload.wikimedia.org/wikipedia/commons/4/43/Bandeira_do_Esp%C3%ADrito_Santo.svg',
+            'Goiás': 'https://upload.wikimedia.org/wikipedia/commons/b/be/Flag_of_Goi%C3%A1s.svg',
+            'Maranhão': 'https://upload.wikimedia.org/wikipedia/commons/4/45/Bandeira_do_Maranh%C3%A3o.svg',
+            'Mato Grosso': 'https://upload.wikimedia.org/wikipedia/commons/0/0b/Bandeira_de_Mato_Grosso.svg',
+            'Mato Grosso do Sul': 'https://upload.wikimedia.org/wikipedia/commons/6/64/Bandeira_de_Mato_Grosso_do_Sul.svg',
+            'Minas Gerais': 'https://upload.wikimedia.org/wikipedia/commons/f/f4/Bandeira_de_Minas_Gerais.svg',
+            'Pará': 'https://upload.wikimedia.org/wikipedia/commons/0/02/Bandeira_do_Par%C3%A1.svg',
+            'Paraíba': 'https://upload.wikimedia.org/wikipedia/commons/b/bb/Bandeira_da_Para%C3%ADba.svg',
+            'Paraná': 'https://upload.wikimedia.org/wikipedia/commons/9/93/Bandeira_do_Paran%C3%A1.svg',
+            'Pernambuco': 'https://upload.wikimedia.org/wikipedia/commons/5/59/Bandeira_de_Pernambuco.svg',
+            'Piauí': 'https://upload.wikimedia.org/wikipedia/commons/3/33/Bandeira_do_Piau%C3%AD.svg',
+            'Rio de Janeiro': 'https://upload.wikimedia.org/wikipedia/commons/7/73/Bandeira_do_estado_do_Rio_de_Janeiro.svg',
+            'Rio Grande do Norte': 'https://upload.wikimedia.org/wikipedia/commons/3/30/Bandeira_do_Rio_Grande_do_Norte.svg',
+            'Rio Grande do Sul': 'https://upload.wikimedia.org/wikipedia/commons/6/63/Bandeira_do_Rio_Grande_do_Sul.svg',
+            'Rondônia': 'https://upload.wikimedia.org/wikipedia/commons/f/fa/Bandeira_de_Rond%C3%B4nia.svg',
+            'Roraima': 'https://upload.wikimedia.org/wikipedia/commons/9/98/Bandeira_de_Roraima.svg',
+            'Santa Catarina': 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Bandeira_de_Santa_Catarina.svg',
+            'São Paulo': 'https://upload.wikimedia.org/wikipedia/commons/2/2b/Bandeira_do_estado_de_S%C3%A3o_Paulo.svg',
+            'Sergipe': 'https://upload.wikimedia.org/wikipedia/commons/b/be/Bandeira_de_Sergipe.svg',
+            'Tocantins': 'https://upload.wikimedia.org/wikipedia/commons/f/ff/Bandeira_do_Tocantins.svg'
+        };
+
+        // Bandeiras de cidades
+        const cityFlags = {
+            'Salvador': 'https://upload.wikimedia.org/wikipedia/commons/7/74/Bandeira_de_Salvador.svg',
+            'São Paulo': 'https://upload.wikimedia.org/wikipedia/commons/4/4b/Bandeira_da_cidade_de_S%C3%A3o_Paulo.svg',
+            'Rio de Janeiro': 'https://upload.wikimedia.org/wikipedia/commons/a/a9/Bandeira_da_cidade_do_Rio_de_Janeiro.svg',
+            'Belo Horizonte': 'https://upload.wikimedia.org/wikipedia/commons/f/f6/Bandeira_de_Belo_Horizonte.svg',
+            'Porto Alegre': 'https://upload.wikimedia.org/wikipedia/commons/9/9f/Bandeira_de_Porto_Alegre.svg',
+            'Recife': 'https://upload.wikimedia.org/wikipedia/commons/0/0b/Bandeira_do_Recife.svg',
+            'Fortaleza': 'https://upload.wikimedia.org/wikipedia/commons/2/28/Bandeira_de_Fortaleza.svg',
+            'Brasília': 'https://upload.wikimedia.org/wikipedia/commons/3/3c/Bandeira_do_Distrito_Federal_%28Brasil%29.svg',
+            'Curitiba': 'https://upload.wikimedia.org/wikipedia/commons/2/25/Bandeira_de_Curitiba.svg',
+            'Manaus': 'https://upload.wikimedia.org/wikipedia/commons/2/2e/Bandeira_de_Manaus.svg'
+        };
+
+        // DOM Elements
+        const searchForm = document.getElementById('search-form');
+        const searchInput = document.getElementById('search-input');
+        const loader = document.getElementById('loader');
+        const resultsTitle = document.getElementById('results-title');
+        const resultsList = document.getElementById('results-list');
+        const infoPanel = document.getElementById('info-panel');
+        const infoFlag = document.getElementById('info-flag');
+        const infoTitle = document.getElementById('info-title');
+        const infoBadge = document.getElementById('info-badge');
+        const infoCoords = document.getElementById('info-coords');
+        const infoLeader = document.getElementById('info-leader');
+        const infoBasic = document.getElementById('info-basic');
+        const infoHistory = document.getElementById('info-history');
+
+        // --- INICIALIZAÇÃO ---
+        document.addEventListener('DOMContentLoaded', () => {
+            searchForm.addEventListener('submit', handleSearch);
+            initMap();
+            loadTheme();
+            updateStats();
+            
+            // Auto location if enabled
+            if (localStorage.getItem('auto_location') === 'true') {
+                getCurrentLocation();
+            }
+            
+            // Check API key
+            if (!apiKey && !localStorage.getItem('api_key_skipped')) {
+                setTimeout(() => toggleApiModal(), 1000);
+            }
+        });
+
+        // --- INICIALIZAÇÃO DO MAPA COM WRAP INFINITO ---
+        function initMap() {
+            map = L.map('map', {
+                center: [-14.235, -51.925],
+                zoom: 4,
+                worldCopyJump: true,
+                maxBoundsViscosity: 0.0
+            });
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                subdomains: 'abcd',
+                maxZoom: 20,
+                noWrap: false
+            }).addTo(map);
+        }
+
+        // --- FUNÇÕES DO MENU ---
+        function toggleMenu() {
+            const menu = document.getElementById('hamburger-menu');
+            const overlay = document.getElementById('menu-overlay');
+            menu.classList.toggle('active');
+            overlay.classList.toggle('active');
+        }
+
+        function showDashboard() {
+            toggleMenu();
+        }
+
+        function showFavorites() {
+            toggleMenu();
+            const modal = document.getElementById('favorites-modal');
+            modal.classList.add('active');
+            loadFavorites();
+        }
+
+        function showHistory() {
+            toggleMenu();
+            const modal = document.getElementById('history-modal');
+            modal.classList.add('active');
+            loadHistory();
+        }
+
+        function showViews() {
+            toggleMenu();
+            const modal = document.getElementById('views-modal');
+            modal.classList.add('active');
+        }
+
+        function showSettings() {
+            toggleMenu();
+            const modal = document.getElementById('settings-modal');
+            modal.classList.add('active');
+        }
+
+        function showAbout() {
+            toggleMenu();
+            const modal = document.getElementById('about-modal');
+            modal.classList.add('active');
+        }
+
+        function closeAboutModal() {
+            const modal = document.getElementById('about-modal');
+            modal.classList.remove('active');
+        }
+
+        // --- FUNÇÕES DE TEMA ---
+        function toggleTheme() {
+            const body = document.body;
+            const toggle = document.getElementById('theme-toggle');
+            const currentTheme = body.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            
+            body.setAttribute('data-theme', newTheme);
+            toggle.classList.toggle('active');
+            localStorage.setItem('theme', newTheme);
+            
+            updateMapTheme(newTheme);
+        }
+
+        function loadTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            document.body.setAttribute('data-theme', savedTheme);
+            const toggle = document.getElementById('theme-toggle');
+            toggle.classList.toggle('active', savedTheme === 'dark');
+        }
+
+        function updateMapTheme(theme) {
+            if (map) {
+                map.eachLayer(layer => {
+                    if (layer instanceof L.TileLayer) {
+                        map.removeLayer(layer);
+                    }
+                });
+                
+                const tileUrl = theme === 'dark' 
+                    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+                    : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+                
+                L.tileLayer(tileUrl, {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                    subdomains: 'abcd',
+                    maxZoom: 20,
+                    noWrap: false
+                }).addTo(map);
+            }
+        }
+
+        // --- FUNÇÕES DE CONFIGURAÇÃO ---
+        function toggleApiModal() {
+            const modal = document.getElementById('api-modal');
+            modal.classList.toggle('active');
+        }
+
+        function saveApiKey() {
+            const input = document.getElementById('api-key-input');
+            apiKey = input.value.trim();
+            if (apiKey) {
+                localStorage.setItem('gemini_api_key', apiKey);
+                localStorage.removeItem('api_key_skipped');
+            }
+            toggleApiModal();
+        }
+
+        function skipApiKey() {
+            localStorage.setItem('api_key_skipped', 'true');
+            toggleApiModal();
+        }
+
+        function openGeminiConfig() {
+            closeSettingsModal();
+            setTimeout(() => toggleApiModal(), 300);
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.remove('active');
+            
+            const autoLocation = document.getElementById('auto-location').checked;
+            const useWikipedia = document.getElementById('use-wikipedia').checked;
+            const mapAnimations = document.getElementById('map-animations').checked;
+            
+            localStorage.setItem('auto_location', autoLocation);
+            localStorage.setItem('use_wikipedia', useWikipedia);
+            localStorage.setItem('map_animations', mapAnimations);
+        }
+
+        function clearAllData() {
+            if (confirm('Isso apagará todos os dados salvos. Tem certeza?')) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        function clearCache() {
+            searchHistory = [];
+            localStorage.setItem('search_history', '[]');
+            alert('Cache limpo com sucesso!');
+        }
+
+        // --- FUNÇÕES DE FAVORITOS ---
+        function loadFavorites() {
+            const favoritesList = document.getElementById('favorites-list');
+            favoritesList.innerHTML = '';
+            
+            if (favorites.length === 0) {
+                favoritesList.innerHTML = '<p class="text-secondary">Nenhum local favorito</p>';
+                return;
+            }
+            
+            favorites.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'favorite-item cursor-pointer';
+                div.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="font-semibold">${item.name}</p>
+                            <p class="text-sm text-secondary">${new Date(item.date).toLocaleString('pt-BR')}</p>
+                        </div>
+                        <button onclick="removeFavorite('${item.place_id}')" class="text-red-500 hover:text-red-700">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </div>
+                `;
+                div.onclick = (e) => {
+                    if (!e.target.closest('button')) {
+                        searchInput.value = item.name;
+                        closeFavoritesModal();
+                        searchForm.dispatchEvent(new Event('submit'));
+                    }
+                };
+                favoritesList.appendChild(div);
+            });
+        }
+
+        function removeFavorite(placeId) {
+            favorites = favorites.filter(f => f.place_id !== placeId);
+            localStorage.setItem('favorites', JSON.stringify(favorites));
+            loadFavorites();
+            updateStats();
+        }
+
+        function closeFavoritesModal() {
+            const modal = document.getElementById('favorites-modal');
+            modal.classList.remove('active');
+        }
+
+        // --- FUNÇÕES DE HISTÓRICO ---
+        function loadHistory() {
+            const historyList = document.getElementById('history-list');
+            historyList.innerHTML = '';
+            
+            if (searchHistory.length === 0) {
+                historyList.innerHTML = '<p class="text-secondary">Nenhuma pesquisa recente</p>';
+                return;
+            }
+            
+            searchHistory.slice(-20).reverse().forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'history-item cursor-pointer';
+                div.innerHTML = `
+                    <p class="font-semibold">${item.name}</p>
+                    <p class="text-sm text-secondary">${new Date(item.date).toLocaleString('pt-BR')}</p>
+                `;
+                div.onclick = () => {
+                    searchInput.value = item.name;
+                    closeHistoryModal();
+                    searchForm.dispatchEvent(new Event('submit'));
+                };
+                historyList.appendChild(div);
+            });
+        }
+
+        function clearHistory() {
+            if (confirm('Limpar todo o histórico?')) {
+                searchHistory = [];
+                localStorage.setItem('search_history', '[]');
+                loadHistory();
+            }
+        }
+
+        function closeHistoryModal() {
+            const modal = document.getElementById('history-modal');
+            modal.classList.remove('active');
+        }
+
+        function addToHistory(name) {
+            const item = {
+                name: name,
+                date: new Date().toISOString()
+            };
+            searchHistory.push(item);
+            if (searchHistory.length > 100) {
+                searchHistory = searchHistory.slice(-100);
+            }
+            localStorage.setItem('search_history', JSON.stringify(searchHistory));
+        }
+
+        // --- FUNÇÕES DE VIEWS ---
+        function setMapType(type) {
+            currentMapType = type;
+            map.eachLayer(layer => {
+                if (layer instanceof L.TileLayer) {
+                    map.removeLayer(layer);
+                }
+            });
+            
+            let tileUrl;
+            switch(type) {
+                case 'satellite':
+                    tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+                    break;
+                case 'terrain':
+                    tileUrl = 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png';
+                    break;
+                case 'streets':
+                    tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+                    break;
+                case 'dark':
+                default:
+                    tileUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+            }
+            
+            L.tileLayer(tileUrl, {
+                attribution: '&copy; Contributors',
+                subdomains: 'abcd',
+                maxZoom: 20,
+                noWrap: false
+            }).addTo(map);
+        }
+
+        function toggleLayer(layer) {
+            // Simulação de toggle de camadas
+            const checkbox = document.getElementById(`layer-${layer}`);
+            if (checkbox.checked) {
+                activeLayers.push(layer);
+                alert(`Camada "${layer}" ativada! (Funcionalidade em desenvolvimento)`);
+            } else {
+                activeLayers = activeLayers.filter(l => l !== layer);
+            }
+        }
+
+        function closeViewsModal() {
+            const modal = document.getElementById('views-modal');
+            modal.classList.remove('active');
+        }
+
+        function toggleLayerPanel() {
+            const panel = document.getElementById('layer-controls');
+            panel.classList.toggle('hidden');
+        }
+
+        // --- FUNÇÕES DE FAVORITOS ---
+        function toggleFavorite() {
+            if (!currentLocation) return;
+            
+            const btn = document.getElementById('favorite-btn');
+            const locationId = currentLocation.place_id;
+            
+            const index = favorites.findIndex(f => f.place_id === locationId);
+            if (index > -1) {
+                favorites.splice(index, 1);
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>`;
+            } else {
+                favorites.push({
+                    place_id: locationId,
+                    name: currentLocation.display_name.split(',')[0],
+                    date: new Date().toISOString()
+                });
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>`;
+            }
+            
+            localStorage.setItem('favorites', JSON.stringify(favorites));
+            updateStats();
+        }
+
+        // --- FUNÇÕES DE ESTATÍSTICAS ---
+        function updateStats() {
+            const today = new Date().toDateString();
+            if (stats.date !== today) {
+                stats.today = 0;
+                stats.date = today;
+            }
+            
+            document.getElementById('stats-today').textContent = stats.today;
+            document.getElementById('stats-total').textContent = stats.total;
+            document.getElementById('stats-favorites').textContent = favorites.length;
+            
+            localStorage.setItem('stats', JSON.stringify(stats));
+        }
+
+        function incrementStats() {
+            stats.today++;
+            stats.total++;
+            updateStats();
+        }
+
+        // --- FUNÇÕES PRINCIPAIS ---
+        function toggleLoader(show) {
+            loader.style.display = show ? 'flex' : 'none';
+        }
+
+        function clearAll() {
+            resultsList.innerHTML = '';
+            resultsTitle.style.display = 'none';
+            infoPanel.style.display = 'none';
+            if (currentGeoJsonLayer) {
+                map.removeLayer(currentGeoJsonLayer);
+                currentGeoJsonLayer = null;
+            }
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+        }
+
+        function quickSearch(query) {
+            searchInput.value = query;
+            searchForm.dispatchEvent(new Event('submit'));
+        }
+
+        async function getCurrentLocation() {
+            if (!navigator.geolocation) {
+                alert('Geolocalização não é suportada pelo seu navegador');
+                return;
+            }
+
+            toggleLoader(true);
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    
+                    try {
+                        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=pt-BR`;
+                        const response = await fetch(url);
+                        const data = await response.json();
+                        
+                        if (data) {
+                            map.setView([lat, lon], 13);
+                            const marker = L.marker([lat, lon]).addTo(map);
+                            markers.push(marker);
+                            searchInput.value = data.display_name.split(',')[0];
+                            searchForm.dispatchEvent(new Event('submit'));
+                        }
+                    } catch (error) {
+                        console.error('Erro ao obter localização:', error);
+                        alert('Erro ao obter sua localização');
+                    } finally {
+                        toggleLoader(false);
+                    }
+                },
+                (error) => {
+                    toggleLoader(false);
+                    alert('Erro ao obter sua localização: ' + error.message);
+                }
+            );
+        }
+        
+        async function handleSearch(event) {
+            event.preventDefault();
+            const query = searchInput.value.trim();
+            if (!query) return;
+
+            clearAll();
+            toggleLoader(true);
+            addToHistory(query);
+            incrementStats();
+
+            try {
+                const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=10&polygon_geojson=1&accept-language=pt-BR&extratags=1&namedetails=1`;
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                
+                const data = await response.json();
+                
+                if (data.length === 0) {
+                    displayError("Nenhum resultado encontrado para sua busca.");
+                } else if (data.length === 1) {
+                    resultsList.innerHTML = '';
+                    resultsTitle.style.display = 'none';
+                    selectLocation(data[0]);
+                } else {
+                    displayResultsList(data);
+                }
+            } catch (error) {
+                console.error("Erro na busca:", error);
+                displayError("Ocorreu um erro ao buscar os dados. Tente novamente.");
+            } finally {
+                toggleLoader(false);
+            }
+        }
+
+        function getLocationBadge(item) {
+            const type = item.type;
+            const displayName = item.display_name;
+            const addressComponents = displayName.split(',').map(s => s.trim());
+            
+            // Verifica se é oceano
+            if (type === 'ocean' || type === 'sea' || type === 'water' || 
+                displayName.toLowerCase().includes('ocean') || 
+                displayName.toLowerCase().includes('oceano')) {
+                return { class: 'badge-ocean', text: 'OCEANO' };
+            }
+            
+            // Verifica se é capital
+            if (item.extratags && item.extratags.capital === 'yes') {
+                if (type === 'city' || type === 'town') {
+                    const country = addressComponents[addressComponents.length - 1];
+                    const state = addressComponents.length > 2 ? addressComponents[addressComponents.length - 2] : '';
+                    if (state && state !== country) {
+                        return { class: 'badge-capital', text: `CAPITAL DE ${state.toUpperCase()}` };
+                    } else {
+                        return { class: 'badge-capital', text: `CAPITAL DE ${country.toUpperCase()}` };
+                    }
+                }
+            }
+            
+            // Outros tipos
+            switch(type) {
+                case 'country':
+                    return { class: 'badge-country', text: 'PAÍS' };
+                case 'state':
+                case 'administrative':
+                    return { class: 'badge-state', text: 'ESTADO/REGIÃO' };
+                case 'province':
+                    return { class: 'badge-state', text: 'PROVÍNCIA' };
+                case 'city':
+                    return { class: 'badge-city', text: 'CIDADE' };
+                case 'town':
+                    return { class: 'badge-city', text: 'CIDADE' };
+                case 'village':
+                    return { class: 'badge-village', text: 'VILA' };
+                case 'district':
+                case 'borough':
+                    return { class: 'badge-district', text: 'DISTRITO' };
+                case 'colony':
+                    return { class: 'badge-colony', text: 'COLÔNIA' };
+                default:
+                    return { class: 'badge-other', text: type.toUpperCase() };
+            }
+        }
+
+        function displayResultsList(results) {
+            resultsTitle.style.display = 'block';
+            resultsList.innerHTML = '';
+            results.forEach(item => {
+                const li = document.createElement('li');
+                li.className = 'p-3 bg-tertiary rounded-lg cursor-pointer hover:opacity-80 transition duration-300';
+                
+                const badge = getLocationBadge(item);
+                
+                li.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="font-semibold text-primary">${item.display_name}</p>
+                            <p class="text-sm text-secondary">Importância: ${Math.round(item.importance * 100)}%</p>
+                        </div>
+                        <span class="location-badge ${badge.class}">${badge.text}</span>
+                    </div>
+                `;
+                li.addEventListener('click', () => selectLocation(item));
+                resultsList.appendChild(li);
+            });
+        }
+        
+        function selectLocation(item) {
+            currentLocation = item;
+            resultsList.innerHTML = '';
+            resultsTitle.style.display = 'none';
+
+            drawBoundary(item);
+            displayLocationInfo(item);
+            fetchFlag(item);
+            
+            // Check favorite status
+            const btn = document.getElementById('favorite-btn');
+            const isFavorite = favorites.some(f => f.place_id === item.place_id);
+            if (isFavorite) {
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>`;
+            } else {
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>`;
+            }
+            
+            // Fetch Wikipedia info
+            if (localStorage.getItem('use_wikipedia') !== 'false') {
+                fetchWikipediaInfo(item);
+            }
+            
+            // Fetch Gemini info if API key exists
+            if (apiKey) {
+                fetchAndDisplayGeminiInfo(item);
+            } else {
+                fetchBasicInfo(item);
+            }
+        }
+
+        function displayLocationInfo(item) {
+            infoPanel.style.display = 'block';
+            infoTitle.textContent = item.display_name.split(',')[0];
+            
+            const badge = getLocationBadge(item);
+            infoBadge.className = `location-badge ${badge.class}`;
+            infoBadge.textContent = badge.text;
+            
+            infoCoords.textContent = `Lat: ${parseFloat(item.lat).toFixed(6)}, Lon: ${parseFloat(item.lon).toFixed(6)}`;
+        }
+
+        function drawBoundary(item) {
+            if (currentGeoJsonLayer) {
+                map.removeLayer(currentGeoJsonLayer);
+            }
+            
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+
+            if (item.geojson) {
+                const polygonStyle = { 
+                    color: "#4A90E2", 
+                    weight: 2, 
+                    opacity: 0.8, 
+                    fillColor: "#4A90E2", 
+                    fillOpacity: 0.35 
+                };
+                
+                currentGeoJsonLayer = L.geoJSON(item.geojson, { 
+                    style: polygonStyle
+                }).addTo(map);
+                
+                map.fitBounds(currentGeoJsonLayer.getBounds(), { padding: [20, 20] });
+            } else {
+                const marker = L.marker([item.lat, item.lon]).addTo(map);
+                markers.push(marker);
+                map.setView([item.lat, item.lon], 13);
+            }
+        }
+
+        async function fetchFlag(item) {
+            infoFlag.style.display = 'none';
+            
+            const displayName = item.display_name;
+            let flagUrl = null;
+            
+            // Tenta buscar na Wikipedia primeiro
+            const searchName = displayName.split(',')[0].trim();
+            try {
+                const wikiUrl = `https://pt.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(searchName)}`;
+                const response = await fetch(wikiUrl);
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.thumbnail && data.thumbnail.source) {
+                        if (data.thumbnail.source.includes('Bandeira') || data.thumbnail.source.includes('Flag')) {
+                            flagUrl = data.thumbnail.source;
+                        }
+                    }
+                }
+            } catch (error) {
+                console.log("Tentando método alternativo para bandeira");
+            }
+            
+            // Se não encontrou na Wikipedia, usa as fontes locais
+            if (!flagUrl) {
+                if (item.type === 'country') {
+                    const countryName = displayName.split(',').pop().trim();
+                    try {
+                        const response = await fetch(`https://restcountries.com/v3.1/name/${encodeURIComponent(countryName)}?fullText=false`);
+                        if (response.ok) {
+                            const data = await response.json();
+                            if (data.length > 0 && data[0].flags && data[0].flags.svg) {
+                                flagUrl = data[0].flags.svg;
+                            }
+                        }
+                    } catch (error) {
+                        console.error("Erro ao buscar bandeira do país:", error);
+                    }
+                } else if (displayName.includes('Brasil') || displayName.includes('Brazil')) {
+                    for (const [state, url] of Object.entries(brazilianStateFlags)) {
+                        if (displayName.includes(state)) {
+                            flagUrl = url;
+                            break;
+                        }
+                    }
+                    
+                    if (!flagUrl) {
+                        const cityName = displayName.split(',')[0].trim();
+                        if (cityFlags[cityName]) {
+                            flagUrl = cityFlags[cityName];
+                        }
+                    }
+                }
+                
+                if (displayName.includes('Brasil') && item.type === 'country') {
+                    flagUrl = 'https://upload.wikimedia.org/wikipedia/commons/0/05/Flag_of_Brazil.svg';
+                }
+            }
+            
+            if (flagUrl) {
+                infoFlag.src = flagUrl;
+                infoFlag.style.display = 'block';
+            }
+        }
+
+        async function fetchWikipediaInfo(item) {
+            const wikiSection = document.getElementById('wiki-section');
+            const wikiContent = document.getElementById('wiki-content');
+            const wikiBtn = document.getElementById('wiki-btn');
+            
+            wikiSection.style.display = 'none';
+            wikiBtn.style.display = 'none';
+            
+            const searchName = item.display_name.split(',')[0].trim();
+            
+            try {
+                const wikiUrl = `https://pt.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(searchName)}`;
+                const response = await fetch(wikiUrl);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    if (data.extract) {
+                        wikiSection.style.display = 'block';
+                        wikiBtn.style.display = 'inline-block';
+                        currentWikiUrl = data.content_urls.desktop.page;
+                        
+                        let content = `<p>${data.extract}</p>`;
+                        
+                        if (data.thumbnail) {
+                            content = `<img src="${data.thumbnail.source}" alt="${searchName}" class="float-right ml-4 mb-4 w-48 rounded-lg shadow-lg">` + content;
+                        }
+                        
+                        wikiContent.innerHTML = content;
+                        
+                        fetchWikipediaDetails(searchName);
+                    }
+                }
+            } catch (error) {
+                console.error("Erro ao buscar informações da Wikipedia:", error);
+            }
+        }
+
+        async function fetchWikipediaDetails(title) {
+            try {
+                const url = `https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages|extracts&exintro=1&explaintext=1&exsectionformat=plain&titles=${encodeURIComponent(title)}&pithumbsize=500`;
+                const response = await fetch(url);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    const pages = data.query.pages;
+                    const page = Object.values(pages)[0];
+                    
+                    if (page && page.extract) {
+                        const extract = page.extract;
+                        
+                        const popMatch = extract.match(/população.*?(\d[\d\s.,]+)/i);
+                        if (popMatch) {
+                            const popInfo = document.createElement('p');
+                            popInfo.className = 'mt-2 p-2 bg-tertiary rounded';
+                            popInfo.innerHTML = `<strong>População:</strong> ${popMatch[1]}`;
+                            document.getElementById('wiki-content').appendChild(popInfo);
+                        }
+                        
+                        const areaMatch = extract.match(/área.*?(\d[\d\s.,]+\s*km²)/i);
+                        if (areaMatch) {
+                            const areaInfo = document.createElement('p');
+                            areaInfo.className = 'mt-2 p-2 bg-tertiary rounded';
+                            areaInfo.innerHTML = `<strong>Área:</strong> ${areaMatch[1]}`;
+                            document.getElementById('wiki-content').appendChild(areaInfo);
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error("Erro ao buscar detalhes da Wikipedia:", error);
+            }
+        }
+
+        function openWikipedia() {
+            if (currentWikiUrl) {
+                window.open(currentWikiUrl, '_blank');
+            }
+        }
+
+        async function fetchBasicInfo(item) {
+            const leaderSection = document.getElementById('leader-section');
+            leaderSection.style.display = 'none';
+            
+            const badge = getLocationBadge(item);
+            let basicInfo = `Tipo: ${badge.text}\n`;
+            basicInfo += `Importância: ${Math.round(item.importance * 100)}%\n`;
+            
+            if (item.extratags) {
+                if (item.extratags.population) {
+                    basicInfo += `População: ${parseInt(item.extratags.population).toLocaleString('pt-BR')}\n`;
+                }
+                if (item.extratags.wikidata) {
+                    basicInfo += `Wikidata: ${item.extratags.wikidata}`;
+                }
+            }
+            
+            infoBasic.textContent = basicInfo;
+            infoHistory.textContent = 'Informações da Wikipedia estão sendo carregadas...';
+        }
+
+        async function fetchAndDisplayGeminiInfo(item) {
+            const leaderSection = document.getElementById('leader-section');
+            const badge = getLocationBadge(item);
+            
+            // Só mostra seção de líder se não for oceano
+            if (badge.text !== 'OCEANO') {
+                leaderSection.style.display = 'block';
+            } else {
+                leaderSection.style.display = 'none';
+            }
+            
+            const loaders = {
+                leader: document.getElementById('info-leader-loader'),
+                basic: document.getElementById('info-basic-loader'),
+                history: document.getElementById('info-history-loader')
+            };
+            
+            Object.values(loaders).forEach(loader => {
+                if (loader) loader.style.display = 'flex';
+            });
+            
+            infoLeader.textContent = '';
+            infoBasic.textContent = '';
+            infoHistory.textContent = '';
+
+            try {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+
+                const locationName = item.display_name;
+                const locationType = badge.text;
+                
+                let prompt = `Gere um objeto JSON em português do Brasil para: '${locationName}'. `;
+                
+                if (locationType === 'OCEANO') {
+                    prompt += `É um oceano. O objeto deve ter: 'info_basica' (área, profundidade média e máxima, países banhados, características), e 'historia' (formação geológica, explorações importantes, fatos interessantes).`;
+                } else if (locationType.includes('CAPITAL')) {
+                    prompt += `É uma capital. O objeto deve ter: 'chefe' (prefeito ou governador atual), 'info_basica' (população, área, PIB, pontos turísticos), e 'historia' (fundação, importância histórica).`;
+                } else {
+                    prompt += `Tipo: ${locationType}. O objeto deve ter: 'chefe' (líder atual se aplicável), 'info_basica' (dados relevantes), e 'historia' (resumo histórico).`;
+                }
+                
+                const payload = {
+                    contents: [{ 
+                        parts: [{ text: prompt }] 
+                    }],
+                    generationConfig: {
+                        temperature: 0.7,
+                        maxOutputTokens: 1024
+                    }
+                };
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`Gemini API error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const text = result.candidates[0].content.parts[0].text;
+                
+                let data;
+                try {
+                    const cleanText = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+                    data = JSON.parse(cleanText);
+                } catch (parseError) {
+                    console.error("Erro ao fazer parse do JSON:", parseError);
+                    return;
+                }
+
+                if (data.chefe) infoLeader.textContent = data.chefe;
+                infoBasic.textContent = data.info_basica || "Informação não disponível";
+                infoHistory.textContent = data.historia || "Informação não disponível";
+
+            } catch (error) {
+                console.error("Erro ao buscar informações do Gemini:", error);
+                infoLeader.textContent = "";
+                infoBasic.textContent = "Verifique a seção Wikipedia";
+                infoHistory.textContent = "";
+            } finally {
+                Object.values(loaders).forEach(loader => {
+                    if (loader) loader.style.display = 'none';
+                });
+            }
+        }
+
+        function shareLocation() {
+            if (!currentLocation) return;
+            
+            const text = `Confira ${currentLocation.display_name} no GeoFinder!`;
+            const url = window.location.href;
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'GeoFinder',
+                    text: text,
+                    url: url
+                }).catch(err => console.log('Erro ao compartilhar:', err));
+            } else {
+                navigator.clipboard.writeText(`${text}\n${url}`).then(() => {
+                    alert('Link copiado para a área de transferência!');
+                });
+            }
+        }
+
+        function downloadInfo() {
+            if (!currentLocation) return;
+            
+            const badge = getLocationBadge(currentLocation);
+            const info = `
+GeoFinder - Informações do Local
+================================
+
+Local: ${infoTitle.textContent}
+Tipo: ${badge.text}
+Coordenadas: ${infoCoords.textContent}
+
+${infoLeader.textContent ? `Chefe de Governo:\n${infoLeader.textContent}\n\n` : ''}
+
+Informações Básicas:
+${infoBasic.textContent}
+
+Resumo:
+${infoHistory.textContent}
+
+${document.getElementById('wiki-content').textContent ? `
+Wikipedia:
+${document.getElementById('wiki-content').textContent}
+` : ''}
+
+Data de geração: ${new Date().toLocaleString('pt-BR')}
+            `;
+            
+            const blob = new Blob([info], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `geofinder_${infoTitle.textContent.replace(/\s+/g, '_')}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function displayError(message) {
+            resultsTitle.style.display = 'block';
+            resultsTitle.textContent = "Aviso";
+            resultsList.innerHTML = `<li class="p-3 bg-red-900 bg-opacity-50 text-red-300 rounded-lg">${message}</li>`;
+        }
+    </script>
+</body>
+</html>
